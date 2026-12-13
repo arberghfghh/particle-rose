@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="sq">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Particle rose</title>
-<meta name="claude:search" content="An animated rose drawn from thousands of glowing particles on a black night sky. The dots swarm in, the stem and leaves grow, the pink petals slowly open and sway, then the flower bursts into a drifting cloud and grows again. Tap to scatter it, move the pointer to stir the petals. A generative particle art piece, like a code-drawn valentine flower.">
+<title>Trëndafila për ty</title>
+<meta name="claude:search" content="An animated bouquet of roses drawn from thousands of glowing particles on a night sky, in reds and pinks with a few buds, tied with a gold ribbon. It opens with a playful button that dodges four clicks; then the stems grow, each rose opens in turn, and the bouquet bursts into a drifting cloud and gathers again. All text is in Albanian. Generative particle art, like a code-drawn valentine bouquet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400&display=swap" rel="stylesheet">
 <style>
@@ -16,121 +16,181 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:po
 canvas:focus-visible{outline:2px solid #ff7099;outline-offset:-6px}
 p{position:fixed;left:16px;right:16px;margin:0;text-align:center;pointer-events:none}
 #cap,#cap2{bottom:44px;font-style:italic;font-size:clamp(18px,2.6vw,26px);opacity:0;transition:opacity 1.6s}
-#hint{bottom:14px;font-size:14px;color:#a5808e}
+#hint{bottom:14px;font-size:14px;color:#a5808e;transition:opacity 1.2s}
+#game:not(.done)~#hint{opacity:0}
+#game{position:fixed;inset:0;z-index:2;transition:opacity 1.2s}
+#game.done{opacity:0;pointer-events:none}
+#q{top:26%;font-style:italic;font-size:clamp(26px,4.5vw,40px);color:#ffe6ee}
+#btn{position:fixed;left:0;top:0;min-height:48px;padding:12px 28px;border:1px solid #ff7099;border-radius:999px;background:rgba(255,64,120,.16);color:#ffe6ee;font:italic 22px "Cormorant Garamond",Georgia,serif;box-shadow:0 0 28px rgba(255,64,120,.4);cursor:pointer;white-space:nowrap;transition:transform .5s cubic-bezier(.2,.9,.3,1.25),background .2s,box-shadow .2s}
+#btn:hover{background:rgba(255,64,120,.3);box-shadow:0 0 40px rgba(255,64,120,.6)}
+#btn:active{background:rgba(255,64,120,.45)}
+#btn:focus-visible{outline:2px solid #ffe6ee;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){#btn,#game{transition:none}}
 </style>
 </head>
 <body>
-<canvas id="c" tabindex="0" role="img" aria-label="A rose made of glowing pink and green particles that blooms, bursts and regrows. Click or press Space to scatter it."></canvas>
-<p id="cap">Some things are made with code, and with heart.</p>
-<p id="cap2">Even scattered, it always finds its way back to you.</p>
-<p id="hint">Tap to scatter and regrow · move to stir the petals</p>
+<canvas id="c" tabindex="0" role="img" aria-label="Një buqetë trëndafilash prej grimcash të kuqe e rozë, e lidhur me një fjongo të artë, që çel, shpërndahet dhe mblidhet sërish. Kliko ose shtyp Hapësirë për ta shpërndarë."></canvas>
+<p id="cap">Disa gjëra bëhen me kod, dhe me zemër.</p>
+<p id="cap2">Edhe të shpërndarë, gjithmonë e gjejnë rrugën për t'u kthyer tek ti.</p>
+<div id="game"><p id="q">Kam diçka për ty...</p><button id="btn" type="button">Më kliko</button></div>
+<p id="hint">Prek për ta shpërndarë dhe për ta rritur sërish · lëviz për të trazuar petalet</p>
 <script>
 {
 const cv = document.getElementById('c'), ctx = cv.getContext('2d'), cap = document.getElementById('cap'), cap2 = document.getElementById('cap2');
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const COLORS = ['#ffc2d4','#ff8fb0','#ff5c8d','#f2346c','#d61d52','#a50d34', // petals, pale centre to deep edge
-                '#7fe0a0','#3fbf6c','#239a4f','#14743a', // greens: vein, edge, stem, fill
-                '#ffc8da']; // floating dust
-const L = 6, NS = [3,4,5,5,6,6], TILT = .3, HY = .3, HS = 1.1;
-const LEAVES = [{s:.36,dir:.5,len:.3},{s:.55,dir:2.55,len:.32},{s:.76,dir:.25,len:.26}];
-const LF = [[.42,.95,.33],[.42,-.95,.33],[.72,.8,.38],[.72,-.8,.38],[1,0,.44]]; // leaflet: place on stalk, angle, size
 const R = Math.random, PI = Math.PI, sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
-let burstOnce = false, W, H, dpr, S, cx, cy, parts = [], groups = [], stars = [], mouse = null, mode = 'form', t0 = 0, clock = 0, B = 0;
+
+const PAL = {
+  rr:['#ffb3c4','#ff6a86','#f2334f','#d01f3a','#a5102a'], // red
+  rp:['#ffe0ec','#ffb8d2','#ff8fbb','#f06aa0','#d84d88'], // pink
+  rd:['#ff8a9e','#e8334f','#c21836','#9a0c26','#6e0618'], // deep crimson
+  rw:['#fff5f8','#ffe0ea','#ffc2d4','#ff9fbb','#f57aa0'], // blush
+  gr:['#7fe0a0','#3fbf6c','#239a4f','#14743a'],           // greens
+  rb:['#fff3d6','#ffd98a','#f0b84a'],                     // ribbon
+  du:['#ffe6f0']                                          // dust
+};
+const COLORS = [], OFF = {};
+for (const k in PAL){ OFF[k] = COLORS.length; COLORS.push(...PAL[k]); }
+const col = (k, i) => OFF[k]+Math.max(0, Math.min(PAL[k].length-1, Math.floor(i)));
+const isGreen = c => c >= OFF.gr && c < OFF.gr+4;
+
+const TIE = -.42, HS = 1.12, NS = [3,4,5,5,6,6]; // HS: rose head size, NS: petals per layer
+const ROSES = [ // op: how far it opens (buds stay mostly closed)
+  {x:0,    y:.3,  sc:.68, p:'rr', op:1},
+  {x:-.38, y:.18, sc:.58, p:'rp', op:1},
+  {x:.38,  y:.2,  sc:.58, p:'rd', op:1},
+  {x:-.2,  y:.58, sc:.52, p:'rw', op:1},
+  {x:.22,  y:.6,  sc:.52, p:'rp', op:1},
+  {x:-.64, y:-.04,sc:.5,  p:'rd', op:1},
+  {x:.64,  y:-.02,sc:.5,  p:'rw', op:1},
+  {x:0,    y:.84, sc:.42, p:'rr', op:.25},
+  {x:-.52, y:.5,  sc:.4,  p:'rd', op:.3},
+  {x:.54,  y:.52, sc:.4,  p:'rp', op:.3}
+];
+ROSES.forEach(f => { f.x *= 1.12; f.y = (f.y+.1)*1.08-.1; }); // spread the bunch so each rose reads on its own
+ROSES.forEach((f, i) => Object.assign(f, {lean:-Math.atan2(f.x, f.y-TIE)*.8, bd:1.9+i*.3, ph:R()*6.283, dir:i%2 ? 1 : -1, hx:f.x, hy:f.y, Be:0}));
+const BLADES = [{x:-.04,y:-.28,d:2.15,len:.55,b:.6},{x:.04,y:-.28,d:1,len:.55,b:-.6},{x:-.02,y:-.3,d:1.75,len:.5,b:.3},
+                {x:.02,y:-.3,d:1.4,len:.5,b:-.3},{x:-.06,y:-.38,d:2.7,len:.42,b:.7},{x:.06,y:-.38,d:.45,len:.42,b:-.7}];
+
+let burstOnce = false, playing = true, W, H, dpr, S, cx, cy, parts = [], groups = [], stars = [], mouse = null, mode = 'free', t0 = 0, clock = 0, B = 0;
 
 function size(){
   dpr = Math.min(2, devicePixelRatio || 1);
   W = cv.width = Math.round(innerWidth*dpr); H = cv.height = Math.round(innerHeight*dpr);
-  S = Math.min(H/2.6, W/1.6); cx = W/2; cy = H/2 - .22*S;
+  S = Math.min(H/2.65, W/2.3); cx = W/2; cy = H/2+.05*S;
+}
+
+// position along a curve whose heading turns steadily from e0 by k per unit length
+function arc(e0, k, u){
+  return Math.abs(k) < 1e-3 ? [u*Math.cos(e0), u*Math.sin(e0)] : [(Math.sin(e0+k*u)-Math.sin(e0))/k, (Math.cos(e0)-Math.cos(e0+k*u))/k];
 }
 
 function build(){
-  const N = Math.round(Math.min(7000, Math.max(3000, innerWidth*innerHeight/150)));
-  const wts = NS.map((n,l) => n*(.32+.2*l/(L-1))), wsum = wts.reduce((a,b) => a+b);
-  for (let i = 0; i < N; i++){
-    const r = R(), p = {x:R()*W, y:R()*H, vx:(R()-.5)*4, vy:(R()-.5)*4, o:R()*6.283, d:0};
-    if (r < .6){
-      let q = R()*wsum, l = 0; while (q > wts[l]) q -= wts[l++];
-      const n = NS[l], f = l/(L-1), e = R(); let u = R()**.7, v = R()*2-1;
-      if (e < .2) u = 1-R()*.04; else if (e < .38) v = (R() < .5 ? -1 : 1)*(1-R()*.05); // dense petal outlines
-      Object.assign(p, {k:0, f, n, phi:Math.floor(R()*n)*2*PI/n+l*2.4, u, v, c:Math.min(5, Math.floor(f*3.2+u*2.6+R()*.6)), dl:1.3+f*1.1+R()*.5});
-    } else if (r < .63) Object.assign(p, {k:1, phi:Math.floor(R()*5)*2*PI/5+.3, u:R(), v:R()*2-1, c:8, dl:1.1+R()*.3});
-    else if (r < .73){ const s = R(); Object.assign(p, {k:2, s, off:R()*2-1, c:R() < .5 ? 8 : 9, dl:(1-s)*.9+R()*.25}); }
-    else if (r < .95){
-      const li = Math.floor(R()*3), e = R(); let j = Math.floor(R()*5), t = R(), v = R()*2-1, c = 9;
-      if (e < .12){ j = -1; c = 8; }
-      else if (e < .42){ v = (R() < .5 ? -1 : 1)*(1-R()*.06); c = 7; }
-      else if (e < .57){ v = 0; c = 6; }
-      else if (e < .72){ const q = R(); t = .12+Math.floor(R()*5)*.15+.16*q; v = (R() < .5 ? -1 : 1)*q; c = 6; }
-      Object.assign(p, {k:3, li, j, t, v, c, dl:(1-LEAVES[li].s)*.9+.35+t*.3+R()*.2});
-    } else Object.assign(p, {k:4, rad:.3+R()*.45, phi:R()*6.283, h:(R()-.3)*.9, c:10, dl:R()*3});
-    if (RM) p.dl = 0;
-    parts.push(p);
-  }
-  groups = COLORS.map((_,c) => parts.filter(p => p.c === c));
+  const N = Math.round(Math.min(10000, Math.max(4000, innerWidth*innerHeight/130)));
+  const w = f => 900*f.sc/.6*(f.op < 1 ? .6 : 1), base = ROSES.reduce((a, f) => a+w(f), 0)+800+800+450+200, k = N/base;
+  const add = (n, fn) => { for (let i = 0; i < Math.round(n*k); i++){ const p = {x:R()*W, y:R()*H, vx:(R()-.5)*4, vy:(R()-.5)*4, o:R()*6.283, d:0}; fn(p); if (RM) p.dl = 0; parts.push(p); } };
+  ROSES.forEach((f, fi) => {
+    add(w(f), p => {
+      let q = R()*35.5, l = 0; while (q > NS[l]+.5*l) q -= NS[l]+.5*l, l++; l = Math.min(5, l);
+      const e = R(); p.u = R()**.7; p.v = R()*2-1;
+      if (e < .2) p.u = 1-R()*.04; else if (e < .36) p.v = (R() < .5 ? -1 : 1)*(1-R()*.05); // dense petal outlines
+      Object.assign(p, {k:'h', fi, lf:l/5, n:NS[l], phi:Math.floor(R()*NS[l])*2*PI/NS[l]+l*2.4, dl:f.bd-.9+R()*.7});
+      p.c = col(f.p, p.lf*2.6+p.u*2.2+R()*.6);
+    });
+    add(800/ROSES.length, p => { const s = R(); Object.assign(p, {k:'s', fi, s, off:R()*2-1, c:col('gr', 2+(R() < .5)), dl:(1-s)*1.1+R()*.2}); });
+  });
+  add(800, p => {
+    const e = R(); let t = R(), v = R()*2-1, c = col('gr',3);
+    if (e < .35){ v = (R() < .5 ? -1 : 1)*(1-R()*.06); c = col('gr',1); } else if (e < .5){ v = 0; c = col('gr',0); }
+    Object.assign(p, {k:'l', bi:Math.floor(R()*BLADES.length), t, v, c, dl:.8+t*.6+R()*.2});
+  });
+  add(450, p => {
+    const e = R(), v = R()*2-1;
+    Object.assign(p, {k:'r', sub:e < .45 ? 'loop' : e < .75 ? 'tail' : e < .83 ? 'knot' : 'band', u:R(), v, j:R() < .5 ? 1 : 0, c:col('rb', Math.abs(v) > .8 ? 2 : R()*2), dl:1+R()*.5});
+  });
+  add(200, p => Object.assign(p, {k:'d', rad:.5+R()*.6, phi:R()*6.283, h:(R()-.5)*1.1, c:col('du',0), dl:R()*3}));
+  groups = COLORS.map((_, c) => parts.filter(p => p.c === c));
   for (let i = 0; i < 140; i++) stars.push({x:R(), y:R(), ph:R()*6.283, sp:.5+R()*1.5});
 }
 
-// head-local 3D point -> model 2D, turned around the stem and seen from a little above
-function head(x, y, z, rot, sx){
-  x *= HS; y *= HS; z *= HS;
-  const c = Math.cos(rot), s = Math.sin(rot), X = x*c-z*s, Z = x*s+z*c;
-  const Y = y*Math.cos(TILT)-Z*Math.sin(TILT), D = Z*Math.cos(TILT)+y*Math.sin(TILT), g = 1/(1-D*.18);
-  return [sx+X*g, HY+Y*g, D];
+// one rose in its own space, y up its stem: each petal layer is a bowl that wraps over the top as a bud and flares as it opens
+function local(p, a){
+  const u = p.u, v = p.v, aa = a*(.2+.8*p.lf), rho = .1+.3*p.lf, th = u*(2.5-.6*p.lf-aa*.5), an = p.phi+v*PI/p.n*1.3*Math.sin(PI*(.1+.58*u))**.6;
+  const r = rho*Math.sin(th)+aa*.1*u**3, h = rho*1.3*(1-Math.cos(th))-aa*.05*u**3+(.02*Math.cos(v*1.57)+.012*Math.sin(v*7+p.phi*3))*u**4; // scalloped, ruffled rim
+  return [r*Math.cos(an), h, r*Math.sin(an)];
 }
-function bez(s, sx){
-  const P = [[sx,HY],[.1+sx*.6,-.05],[-.1+sx*.2,-.5],[.03,-.95]], m = 1-s;
-  return [0,1].map(i => m*m*m*P[0][i]+3*m*m*s*P[1][i]+3*m*s*s*P[2][i]+s*s*s*P[3][i]);
+
+function place(f, q, T){
+  const rot = RM ? f.ph : f.ph+T*.12*f.dir;
+  let x = q[0]*f.sc*HS, y = q[1]*f.sc*HS, z = q[2]*f.sc*HS, c = Math.cos(rot), s = Math.sin(rot);
+  [x, z] = [x*c-z*s, x*s+z*c];                      // turn around its own stem
+  c = Math.cos(.4); s = Math.sin(.4);
+  [y, z] = [y*c-z*s, z*c+y*s];                      // seen from a little above
+  c = Math.cos(f.lean); s = Math.sin(f.lean);
+  [x, y] = [x*c-y*s, x*s+y*c];                      // lean outward from the bunch
+  return [f.hx+x, f.hy+y, z];
 }
-function target(p, T, Be, rot, sx){
-  if (p.k === 0){
-    // each layer is a bowl: closed it wraps over the top like a bud, open it flares into a cup
-    const a = Be*(.2+.8*p.f), rho = .1+.3*p.f, th = p.u*(2.5-.6*p.f-a*.5), u = p.u;
-    const r = rho*Math.sin(th)+a*.1*u**3;
-    const h = rho*1.3*(1-Math.cos(th))-a*.05*u**3+(.02*Math.cos(p.v*1.57)+.012*Math.sin(p.v*7+p.phi*3))*u**4; // scalloped, ruffled rim
-    const an = p.phi+p.v*PI/p.n*1.3*Math.sin(PI*(.1+.58*u))**.6;
-    return head(r*Math.cos(an), h, r*Math.sin(an), rot, sx);
+
+function stemPt(f, s){
+  const ux = -Math.sin(f.lean), uy = Math.cos(f.lean), b = [f.hx-ux*.02, f.hy-uy*.02], tx = f.x*.07;
+  if (s < .68){
+    const P = [b, [b[0]-ux*.28, b[1]-uy*.28], [tx+f.x*.12, TIE+.22], [tx, TIE]], q = s/.68, m = 1-q;
+    return [0,1].map(i => m*m*m*P[0][i]+3*m*m*q*P[1][i]+3*m*q*q*P[2][i]+q*q*q*P[3][i]);
   }
-  if (p.k === 1){
-    const r = .03+p.u*.2, an = p.phi+p.v*.22*Math.sin(PI*p.u)**.7;
-    return head(r*Math.cos(an), -.01-p.u*.05-p.u*p.u*.1, r*Math.sin(an), rot, sx);
-  }
-  if (p.k === 2){
-    const a = bez(p.s, sx), b = bez(Math.min(1, p.s+.01), sx), tx = b[0]-a[0], ty = b[1]-a[1], l = Math.hypot(tx,ty) || 1, w = p.off*(.012+.008*p.s);
+  const q = (s-.68)/.32;
+  return [tx+(f.x*.22-tx)*q, TIE+(-.9-TIE)*q];
+}
+
+function target(p, T){
+  if (p.k === 'h'){ const f = ROSES[p.fi]; return place(f, local(p, f.Be), T); }
+  if (p.k === 's'){
+    const f = ROSES[p.fi], a = stemPt(f, p.s), b = stemPt(f, Math.min(1, p.s+.01)), tx = b[0]-a[0], ty = b[1]-a[1], l = Math.hypot(tx, ty) || 1, w = p.off*.008;
     return [a[0]-ty/l*w, a[1]+tx/l*w, 0];
   }
-  if (p.k === 3){
-    const L0 = LEAVES[p.li], b = bez(L0.s, sx), d = L0.dir+Math.sin(T*1.2+p.li*2)*.06, cs = Math.cos(d), sn = Math.sin(d);
-    const stalk = t => { const bend = (cs > 0 ? -1 : 1)*.04*Math.sin(PI*t); return [b[0]+cs*t*L0.len-sn*bend, b[1]+sn*t*L0.len+cs*bend]; };
-    if (p.j < 0){ const q = stalk(p.t); return [q[0], q[1], 0]; }
-    const [tt, off, sz] = LF[p.j], base = stalk(tt), an = d+off+Math.sin(T*1.7+p.j)*.04, lf = sz*L0.len, t = Math.min(1, p.t);
-    const wf = lf*.36*Math.sin(PI*t**.75)**.85*(1+.06*Math.abs(Math.sin(t*28)));
-    return [base[0]+Math.cos(an)*t*lf-Math.sin(an)*p.v*wf, base[1]+Math.sin(an)*t*lf+Math.cos(an)*p.v*wf, 0];
+  if (p.k === 'l'){
+    const L = BLADES[p.bi], d = L.d+Math.sin(T*1.1+p.bi)*.03, [ax, ay] = arc(d, L.b, p.t), e = d+L.b*p.t, w = .085*Math.sin(PI*p.t**.8)**.8*p.v;
+    return [L.x+L.len*ax-Math.sin(e)*w, L.y+L.len*ay+Math.cos(e)*w, 0];
   }
-  const a = p.phi+T*.25;
-  return head(Math.cos(a)*p.rad, p.h*.6+.2+.05*Math.sin(T+p.phi), Math.sin(a)*p.rad, 0, sx);
+  if (p.k === 'r'){
+    const sway = RM ? 0 : Math.sin(T*1.3)*.008;
+    if (p.sub === 'loop'){ const t = p.u*2*PI, den = 1+Math.sin(t)**2, g = 1+p.v*.2; return [.2*Math.cos(t)/den*g, TIE+.2*Math.sin(t)*Math.cos(t)/den*g+sway, 0]; } // figure-eight bow
+    if (p.sub === 'tail'){ const sd = p.j ? 1 : -1, t = p.u; return [sd*(.02+t*.16)+Math.sin(t*7+T*1.5)*.02*t+p.v*.022, TIE-.02-t*.33, 0]; }
+    if (p.sub === 'knot') return [p.v*.035, TIE+(p.u-.5)*.05, 0];
+    return [p.v*.1, TIE+.06+(p.u-.5)*.07, 0];
+  }
+  const a = p.phi+T*.2;
+  return [Math.cos(a)*p.rad*1.1, .3+p.h*.7+.04*Math.sin(T+p.phi), Math.sin(a)];
 }
 
 function burst(){
   mode = 'free'; t0 = clock; B = 0; burstOnce = true;
-  const hx = cx, hy = cy-(HY+.15)*S;
+  const hx = cx, hy = cy-.3*S;
   for (const p of parts){
-    const dx = p.x-hx, dy = p.y-hy, d = Math.hypot(dx,dy) || 1, sp = (3+R()*9)*dpr;
+    const dx = p.x-hx, dy = p.y-hy, d = Math.hypot(dx, dy) || 1, sp = (3+R()*9)*dpr;
     p.vx += dx/d*sp+(R()-.5)*4; p.vy += dy/d*sp+(R()-.5)*4; p.d = 0;
   }
 }
 function form(){ mode = 'form'; t0 = clock; }
-function toggle(){ if (mode === 'free') form(); else if (clock-t0 > 2) burst(); }
+function toggle(){ if (playing) return; if (mode === 'free') form(); else if (clock-t0 > 2) burst(); }
 
 let last = performance.now();
 function frame(now){
   const dt = Math.min(.05, (now-last)/1000); last = now; clock += dt;
   const steps = Math.max(1, Math.min(4, Math.round(dt*60))), T = clock, ft = clock-t0; // fixed 60 Hz steps keep the springs stable
-  if (mode === 'form'){ B = RM ? 1 : sm((ft-2.1)/4.2); if (!RM && ft > 16) burst(); }
-  else if (ft > 4.5) form();
-  const Be = B*(1+.025*Math.sin(T*.9)), rot = RM ? 0 : T*.16, sx = RM ? 0 : Math.sin(T*.45)*.035, mr = 110*dpr;
+  if (mode === 'form'){
+    let sum = 0;
+    for (const f of ROSES){
+      const b = RM ? 1 : sm((ft-f.bd)/3.5); sum += b;
+      f.Be = b*f.op*(1+.02*Math.sin(T*.9+f.ph));
+      f.hx = f.x+(RM ? 0 : Math.sin(T*.5+f.ph)*.012); f.hy = f.y+(RM ? 0 : Math.cos(T*.4+f.ph)*.006);
+    }
+    B = sum/ROSES.length;
+    if (!RM && ft > 20) burst();
+  } else if (!playing && ft > 4.5) form();
+  const mr = 110*dpr;
 
   for (const p of parts){
-    const q = mode === 'form' && ft > p.dl ? target(p, T, Be, rot, sx) : null;
+    const q = mode === 'form' && ft > p.dl ? target(p, T) : null;
     if (q) p.d = q[2];
     for (let st = 0; st < steps; st++){
       if (q){
@@ -150,26 +210,25 @@ function frame(now){
   }
 
   ctx.globalCompositeOperation = 'destination-out'; // fade the last frames into short motion trails
-  ctx.globalAlpha = 1; ctx.fillStyle = RM ? '#000' : 'rgba(0,0,0,.32)'; ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha = 1; ctx.fillStyle = RM ? '#000' : 'rgba(0,0,0,.32)'; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'lighter';
 
   ctx.fillStyle = '#fff';
   for (const s of stars){ ctx.globalAlpha = .12+.1*Math.sin(T*s.sp+s.ph); ctx.fillRect(s.x*W, s.y*H, dpr, dpr); }
 
-  const gx = cx+sx*S, gy = cy-(HY+.16)*S, gr = ctx.createRadialGradient(gx,gy,0,gx,gy,.6*S);
-  gr.addColorStop(0,'rgba(255,90,140,.09)'); gr.addColorStop(1,'rgba(255,40,100,0)');
-  ctx.globalAlpha = B; ctx.fillStyle = gr; ctx.fillRect(gx-.6*S, gy-.6*S, 1.2*S, 1.2*S);
+  const gx = cx, gy = cy-.3*S, gr = ctx.createRadialGradient(gx, gy, 0, gx, gy, S);
+  gr.addColorStop(0, 'rgba(255,80,130,.07)'); gr.addColorStop(1, 'rgba(255,40,100,0)');
+  ctx.globalAlpha = B; ctx.fillStyle = gr; ctx.fillRect(gx-S, gy-S, 2*S, 2*S);
 
-  ctx.lineWidth = 1.15*dpr; ctx.lineCap = 'round';
-  const o = 1.3*dpr;
+  ctx.lineWidth = 1.1*dpr; ctx.lineCap = 'round';
+  const o = 1.2*dpr;
   groups.forEach((g, c) => {
     ctx.strokeStyle = COLORS[c];
-    for (const back of [true, false]){ // petals behind the centre are dimmer, which sells the depth
-      ctx.globalAlpha = (back ? .3 : .72)*(c > 5 && c < 10 ? .8 : 1); ctx.beginPath();
+    for (const back of [true, false]){ // petals on the far side are dimmer, which sells the depth
+      ctx.globalAlpha = (back ? .28 : .66)*(isGreen(c) ? .8 : 1); ctx.beginPath();
       for (const p of g){
-        if ((p.d < -.05) !== back) continue;
-        const ox = Math.cos(p.o)*o, oy = Math.sin(p.o)*o;
-        const sp = Math.hypot(p.vx, p.vy), m = sp > 7*dpr ? 7*dpr/sp*1.6 : 1.6; // cap streak length
+        if ((p.d < -.03) !== back) continue;
+        const ox = Math.cos(p.o)*o, oy = Math.sin(p.o)*o, sp = Math.hypot(p.vx, p.vy), m = sp > 7*dpr ? 7*dpr/sp*1.6 : 1.6; // cap streak length
         ctx.moveTo(p.x-p.vx*m-ox, p.y-p.vy*m-oy); ctx.lineTo(p.x+ox, p.y+oy);
       }
       ctx.stroke();
@@ -177,15 +236,35 @@ function frame(now){
   });
 
   ctx.globalAlpha = .8; ctx.fillStyle = '#fff';
-  for (let i = 0; i < 45; i++){ const p = parts[(Math.random()*parts.length)|0]; ctx.fillRect(p.x-dpr, p.y-dpr, 2*dpr, 2*dpr); }
+  for (let i = 0; i < 55; i++){ const p = parts[(R()*parts.length)|0]; ctx.fillRect(p.x-dpr, p.y-dpr, 2*dpr, 2*dpr); }
 
-  cap.style.opacity = mode === 'form' && B > .85 ? 1 : 0;
-  cap2.style.opacity = burstOnce && (mode === 'free' || B < .2) ? 1 : 0; // shown while scattered, fades as it regrows
+  cap.style.opacity = mode === 'form' && B > .9 ? 1 : 0;
+  cap2.style.opacity = burstOnce && (mode === 'free' || B < .15) ? 1 : 0; // shown while scattered, fades as it regrows
   requestAnimationFrame(frame);
 }
 
 size(); build();
-addEventListener('resize', size);
+
+// intro game: the button dodges four clicks, the fifth one reveals the bouquet
+const game = document.getElementById('game'), btn = document.getElementById('btn');
+const LINES = ['Më kliko', 'Ups! Provo sërish', 'Pothuajse... edhe një herë', 'Shumë afër!', 'Mirë, mirë... tani po'];
+let tries = 0, bx = 0, by = 0;
+function moveBtn(center){
+  const w = btn.offsetWidth, h = btn.offsetHeight, mx = Math.max(16, innerWidth-w-16), my = Math.max(16, innerHeight-h-90);
+  let x = (innerWidth-w)/2, y = innerHeight*.5;
+  if (!center) for (let i = 0; i < 8; i++){ // pick a spot well away from the last one
+    x = 16+R()*(mx-16); y = 16+R()*(my-16);
+    if (Math.hypot(x-bx, y-by) > Math.min(innerWidth, innerHeight)*.35) break;
+  }
+  bx = x; by = y; btn.style.transform = `translate(${x}px,${y}px)`;
+}
+btn.addEventListener('click', () => {
+  if (++tries < LINES.length){ btn.textContent = LINES[tries]; moveBtn(false); return; }
+  playing = false; game.classList.add('done'); btn.blur(); form(); cv.focus();
+});
+moveBtn(true);
+addEventListener('resize', () => { size(); if (playing) moveBtn(tries === 0); });
+
 cv.addEventListener('pointermove', e => { mouse = [e.clientX*dpr, e.clientY*dpr]; });
 cv.addEventListener('pointerleave', () => { mouse = null; });
 cv.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') mouse = null; });
