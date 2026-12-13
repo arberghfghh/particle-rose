@@ -15,17 +15,18 @@ body{margin:0;overflow:hidden;background:radial-gradient(ellipse 70% 38% at 50% 
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:pointer;display:block}
 canvas:focus-visible{outline:2px solid #ff7099;outline-offset:-6px}
 p{position:fixed;left:16px;right:16px;margin:0;text-align:center;pointer-events:none}
-#cap{bottom:44px;font-style:italic;font-size:clamp(18px,2.6vw,26px);opacity:0;transition:opacity 1.6s}
+#cap,#cap2{bottom:44px;font-style:italic;font-size:clamp(18px,2.6vw,26px);opacity:0;transition:opacity 1.6s}
 #hint{bottom:14px;font-size:14px;color:#a5808e}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0" role="img" aria-label="A rose made of glowing pink and green particles that blooms, bursts and regrows. Click or press Space to scatter it."></canvas>
 <p id="cap">Some things are made with code, and with heart.</p>
+<p id="cap2">Even scattered, it always finds its way back to you.</p>
 <p id="hint">Tap to scatter and regrow · move to stir the petals</p>
 <script>
 {
-const cv = document.getElementById('c'), ctx = cv.getContext('2d'), cap = document.getElementById('cap');
+const cv = document.getElementById('c'), ctx = cv.getContext('2d'), cap = document.getElementById('cap'), cap2 = document.getElementById('cap2');
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const COLORS = ['#ffc2d4','#ff8fb0','#ff5c8d','#f2346c','#d61d52','#a50d34', // petals, pale centre to deep edge
                 '#7fe0a0','#3fbf6c','#239a4f','#14743a', // greens: vein, edge, stem, fill
@@ -34,7 +35,7 @@ const L = 6, NS = [3,4,5,5,6,6], TILT = .3, HY = .3, HS = 1.1;
 const LEAVES = [{s:.36,dir:.5,len:.3},{s:.55,dir:2.55,len:.32},{s:.76,dir:.25,len:.26}];
 const LF = [[.42,.95,.33],[.42,-.95,.33],[.72,.8,.38],[.72,-.8,.38],[1,0,.44]]; // leaflet: place on stalk, angle, size
 const R = Math.random, PI = Math.PI, sm = x => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
-let W, H, dpr, S, cx, cy, parts = [], groups = [], stars = [], mouse = null, mode = 'form', t0 = 0, clock = 0, B = 0;
+let burstOnce = false, W, H, dpr, S, cx, cy, parts = [], groups = [], stars = [], mouse = null, mode = 'form', t0 = 0, clock = 0, B = 0;
 
 function size(){
   dpr = Math.min(2, devicePixelRatio || 1);
@@ -110,7 +111,7 @@ function target(p, T, Be, rot, sx){
 }
 
 function burst(){
-  mode = 'free'; t0 = clock; B = 0;
+  mode = 'free'; t0 = clock; B = 0; burstOnce = true;
   const hx = cx, hy = cy-(HY+.15)*S;
   for (const p of parts){
     const dx = p.x-hx, dy = p.y-hy, d = Math.hypot(dx,dy) || 1, sp = (3+R()*9)*dpr;
@@ -125,7 +126,7 @@ function frame(now){
   const dt = Math.min(.05, (now-last)/1000); last = now; clock += dt;
   const steps = Math.max(1, Math.min(4, Math.round(dt*60))), T = clock, ft = clock-t0; // fixed 60 Hz steps keep the springs stable
   if (mode === 'form'){ B = RM ? 1 : sm((ft-2.1)/4.2); if (!RM && ft > 16) burst(); }
-  else if (ft > 2.8) form();
+  else if (ft > 4.5) form();
   const Be = B*(1+.025*Math.sin(T*.9)), rot = RM ? 0 : T*.16, sx = RM ? 0 : Math.sin(T*.45)*.035, mr = 110*dpr;
 
   for (const p of parts){
@@ -179,6 +180,7 @@ function frame(now){
   for (let i = 0; i < 45; i++){ const p = parts[(Math.random()*parts.length)|0]; ctx.fillRect(p.x-dpr, p.y-dpr, 2*dpr, 2*dpr); }
 
   cap.style.opacity = mode === 'form' && B > .85 ? 1 : 0;
+  cap2.style.opacity = burstOnce && (mode === 'free' || B < .2) ? 1 : 0; // shown while scattered, fades as it regrows
   requestAnimationFrame(frame);
 }
 
